@@ -54,6 +54,7 @@ h2{margin:0 0 10px;font:500 22px/1.25 var(--serif);color:var(--gold2)}
 .small{font-size:13px;color:var(--mut)}
 .pg{display:flex;flex-wrap:wrap;gap:8px}
 .pg span{padding:5px 15px;border:1px solid var(--line);border-radius:999px;color:var(--cream);font-size:14px;letter-spacing:.02em}
+.gnote{margin:14px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(214,178,94,.1);color:var(--cream);font-size:14px;line-height:1.5}.gnote b{color:var(--gold2);font-weight:500}
 .note{margin:12px 0 0;color:var(--mut);font:italic 500 16px/1.4 var(--elg)}
 .f{display:block;font-size:12px;font-weight:400;letter-spacing:.06em;margin:14px 0 5px;color:var(--gold2)}
 .in{width:100%;min-height:48px;padding:10px 14px;background:rgba(0,0,0,.28);border:1px solid rgba(214,178,94,.38);border-radius:12px;color:var(--cream)}
@@ -201,6 +202,7 @@ textarea.in{min-height:64px;resize:vertical}
   <section class="card" aria-label="Chương trình">
     <h2>Chương trình</h2>
     <ol class="tl" id="t-prog"></ol>
+    <p class="gnote"><b>Lưu ý đổi quà:</b> mỗi người chuẩn bị 1 món quà có giá trị từ 50.000đ đến 100.000đ.</p>
     <p class="note" id="t-note"></p>
   </section>
 
@@ -231,6 +233,7 @@ textarea.in{min-height:64px;resize:vertical}
           </div></div>
         <div id="g-comp" hidden><p class="small cmh">Điền tên người đi cùng để chủ nhà chuẩn bị chỗ ngồi và quà nhé (không bắt buộc).</p><div id="g-cl"></div></div>
         <label class="line" for="f-gift"><span>Tham gia đổi quà</span><span class="sw"><input type="checkbox" id="f-gift"><i></i></span></label>
+        <p class="small" style="margin:6px 0 0">Mỗi người chuẩn bị 1 món quà trị giá 50.000đ – 100.000đ.</p>
       </div>
 
       <label class="f" for="f-wish">Lời chúc cho chủ nhà <span class="small">(không bắt buộc)</span></label>
@@ -637,17 +640,24 @@ window.addEventListener('hashchange',route);
 /* ====== Nhạc: Joy to the World - Festive Brass and Bells (bản phối hòa tấu của chủ nhà, giai điệu Antioch phạm vi công cộng) ====== */
 (function(){
   var b=$('#mus'),tx=$('#mus-t'),el=document.getElementById('mp3data');if(!el){b.hidden=true;return}
-  var a=new Audio();a.loop=true;a.preload='auto';a.volume=.75;a.src='data:audio/mpeg;base64,'+el.textContent.replace(/\s+/g,'');
+  var a=document.createElement('audio');a.loop=true;a.preload='auto';a.volume=.8;a.setAttribute('playsinline','');a.setAttribute('webkit-playsinline','');
+  var raw=el.textContent.replace(/\s+/g,'');el.textContent='';
+  try{var bin=atob(raw),n=bin.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);a.src=URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}))}
+  catch(e){a.src='data:audio/mpeg;base64,'+raw}
+  raw=null;document.body.appendChild(a);a.style.display='none';
   var on=false,busy=false,muted=false,armed=false,EV=['pointerdown','touchend','click','keydown','mousedown'];
   function arm(){if(armed)return;armed=true;EV.forEach(function(e){document.addEventListener(e,gesture,true)})}
   function disarm(){if(!armed)return;armed=false;EV.forEach(function(e){document.removeEventListener(e,gesture,true)})}
   function gesture(e){if(e.target&&e.target.closest&&e.target.closest('#mus'))return;begin()}
-  function begin(){if(on||busy||muted)return;busy=true;var p;try{p=a.play()}catch(e){}
-    if(p&&p.then)p.then(function(){busy=false;on=true;ui(true);disarm()},function(){busy=false;ui(false)});else{busy=false;ui(false)}}
+  function fail(e){busy=false;on=false;ui(false);try{console.warn('Nhac:',e&&e.name,e&&e.message)}catch(x){}}
+  function begin(){if(on||busy||muted)return;busy=true;var p;try{p=a.play()}catch(e){return fail(e)}
+    if(p&&p.then)p.then(function(){busy=false;on=true;ui(true);disarm()},fail);else{busy=false;on=!a.paused;ui(on)}}
   function stop(){on=false;try{a.pause()}catch(e){}ui(false)}
   function ui(v){b.setAttribute('aria-pressed',v?'true':'false');tx.textContent=v?'Tắt nhạc':'Bật nhạc';b.setAttribute('aria-label',v?'Tắt nhạc':'Bật nhạc');b.classList.toggle('pulse',!v&&!muted)}
-  b.addEventListener('click',function(){if(on){muted=true;stop();disarm()}else{muted=false;begin()}});
-  document.addEventListener('visibilitychange',function(){if(document.hidden){if(on)stop()}else if(!muted&&!on&&!$('#invite').hidden){begin();arm()}});
+  a.addEventListener('error',function(){tx.textContent='Nhạc lỗi';b.classList.remove('pulse')});
+  a.addEventListener('pause',function(){if(on&&!document.hidden&&!a.ended){/* bị hệ thống tạm dừng (cuộc gọi...) */on=false;ui(false)}});
+  b.addEventListener('click',function(){if(on){muted=true;stop();disarm()}else{muted=false;busy=false;begin()}});
+  document.addEventListener('visibilitychange',function(){if(document.hidden){if(on){try{a.pause()}catch(e){}on=false;ui(false)}}else if(!muted&&!on&&!$('#invite').hidden){begin();arm()}});
   window.__stopMusic=function(){stop();disarm()};
   window.__autoMusic=function(){if(muted)return;begin();arm()};
 })();
