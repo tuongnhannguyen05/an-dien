@@ -359,7 +359,15 @@ function api(fn,args){
   var hd={'Content-Type':'application/json',apikey:SB_KEY};
   if(SB_KEY.indexOf('eyJ')===0)hd.Authorization='Bearer '+SB_KEY;
   return fetch(SB_URL.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:hd,body:JSON.stringify(args||{}),signal:ctl.signal})
-   .then(function(r){clearTimeout(tm);return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.message||'HTTP '+r.status);return j})})
+   .then(function(r){clearTimeout(tm);return r.json().then(function(j){
+     if(!r.ok){var msg=String(j&&j.message||'HTTP '+r.status);
+       /* Dự phòng: máy chủ chưa cập nhật hàm "người đi cùng" -> gửi lại theo kiểu cũ, ghi tên vào lời nhắn để không mất */
+       if(args&&Object.prototype.hasOwnProperty.call(args,'p_companions')&&/Could not find the function/i.test(msg)){
+         var a2=Object.assign({},args),cp=String(a2.p_companions||'').split('\n').map(function(x){return x.trim()}).filter(Boolean).join(', ');delete a2.p_companions;
+         if(cp&&fn==='andien_rsvp')a2.p_wish=('Đi cùng: '+cp+(a2.p_wish?' | '+a2.p_wish:'')).slice(0,500);
+         return api(fn,a2)}
+       throw new Error(msg)}
+     return j})})
    .catch(function(e){clearTimeout(tm);throw e});
 }
 function netErr(e){return e&&e.name==='AbortError'?'Mạng chậm quá, bạn thử lại giúp mình nhé.':'Chưa gửi được, bạn kiểm tra mạng và thử lại nhé.'}
